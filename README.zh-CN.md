@@ -1,18 +1,32 @@
 # PC Doctor · 电脑体检
 
-PC Doctor 在 Windows、macOS 和 Linux 上提供五种电脑体检。报告可在浏览器打开，点开即可查看关键读数、需要关注的项目和下一步建议。
+[English](README.md) · [快速开始](#快速开始) · [Skill 使用说明](SKILL.md)
 
-[English](README.md)
+**电脑卡顿、系统盘快满，或者某项服务异常，不知道先查哪里？**
+
+PC Doctor 可以在 Windows、macOS 和 Linux 上做一次完整体检，也可以只检查你遇到的问题。体检结果整理成一份可点击的 HTML 报告。电脑哪里需要关注、当时的读数是多少、接下来该怎么查，打开报告就能看到。
+
+## 体检报告预览
+
+![PC Doctor 电脑体检报告，展示磁盘和内存问题、优先级和可展开的检查详情](examples/report-preview.png)
+
+上图是使用合成数据的 Windows 演示报告。在 GitHub 文件页下载 [HTML 样例](examples/sample-report.html)，用浏览器打开即可体验筛选、展开详情和保存 PDF。报告支持中英文，下载后可离线打开。
 
 ## 快速开始
 
-克隆仓库或解压 Skill 包。安装到助手时，将 Skill 文件一起放在名为 pc-doctor 的目录中。也可以用 Python 3.6 或以上版本直接运行，再用浏览器打开报告：
+### 用支持 Skill 的助手
+
+克隆仓库或解压 Skill 包，把 `pc-doctor` 文件夹添加到能在目标电脑上执行命令的助手。可以直接说「视频会议时电脑很卡，帮我看看哪些程序占内存」或「给这台电脑做一次全面体检，把报告发给我」。[Skill 使用说明](SKILL.md)
+
+### 用终端运行
+
+在项目或 Skill 文件夹中，用电脑已有的 Python 3.6 或以上版本运行这条命令。
 
 ~~~bash
 python3 scripts/pc_doctor.py --html pc-doctor-report.html
 ~~~
 
-在 Windows 上把 `python3` 换成 `py -3`。优先使用电脑已有的 Python。从项目或 Skill 目录运行，程序会自动识别系统。要检查哪台电脑，就在哪台电脑上运行。WSL2 的结果反映 WSL2 环境，检查 Windows 主机请从 Windows 运行。
+在 Windows 上，根据已安装的 Python，把 `python3` 换成 `py -3` 或 `python`。程序会自动识别系统，再用浏览器打开生成的 `pc-doctor-report.html`。检查 Windows 主机就在 Windows 中运行，检查 WSL2 环境就在 WSL2 中运行。
 
 ## 选择检查项目
 
@@ -30,18 +44,12 @@ python3 scripts/pc_doctor.py --html pc-doctor-report.html
 python3 scripts/pc_doctor.py --modules performance storage --html pc-doctor-focused.html
 ~~~
 
-## 阅读报告
-
-从顶部优先事项开始，点卡片就能跳到相关读数和建议。可筛选「需关注」或「未完成」，也可打印整份报告或存为 PDF。[打开交互报告样例](examples/sample-report.html)。样例使用合成数据。
-
-处理后换一个文件名重新体检，方便比较前后读数。
-
 ## 运行环境与报告分享
 
-统一报告使用本机诊断工具。Linux 的 SMART 读数取决于设备支持、权限和可选工具。报告可能包含应用或磁盘名称，分享前可先检查。
+体检在本机运行，报告也保存在本机。处理问题后可以换一个文件名重新体检，比较前后读数。分享前可检查报告中的应用名或磁盘名称。
 
-缺少工具的检查会自动跳过。没有 Python 3.6 或以上版本时，可运行原生简版体检，让 AI 把文本读数整理成简短结论。[原生简版命令](references/commands.md#native-text-check--原生简版) · [可选工具](references/tools.md)
+系统缺少相应工具时，程序会跳过对应检查。没有 Python 3.6 或以上版本时，可以运行系统原生简版体检，让助手整理文本读数。Linux 另有终端深度体检，可查看磁盘 I/O 和系统读数。[平台命令](references/commands.md) · [可选工具](references/tools.md)
 
-统一报告已覆盖 Linux 实机运行和 macOS、Windows 模拟采集。macOS、Windows 真机验证待完成。
+统一报告已在 Linux 上运行验证，macOS 和 Windows 已完成采集模拟验证，真机验证待完成。
 
 [贡献指南](CONTRIBUTING.md) · [MIT 许可证](LICENSE)
