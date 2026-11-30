@@ -1,20 +1,18 @@
 # Command Reference / 命令参考
 
-Each section of the health check uses one or more shell tools. This file
-explains what each one does, in case you want to run them by hand.
+Linux health-check sections use one or more shell tools. This file explains what they do. Native macOS and Windows light checks are documented separately below.
 
-体检脚本每一节都用到了一个或多个 shell 工具。本文件解释每个工具的
-作用，方便你单独手动跑。
+Linux 体检脚本每一节会用到一个或多个 shell 工具。本文件解释它们的作用；macOS 与 Windows 原生轻量检查另列于下方。
 
 ## System info / 系统信息
 
 | Command | Purpose |
 |---|---|
-| `uname -a` | Kernel, architecture, hostname |
-| `cat /etc/os-release` | Distribution name & version (Debian family) |
+| `uname -r`, `uname -m` | Kernel and architecture |
+| `/etc/os-release` | Linux distribution name and version |
 | `uptime -p` | Pretty uptime ("3 days, 4 hours") |
 | `who -b` | Last boot time |
-| `hostname` | Machine name |
+| `hostname` | Machine name in the report |
 
 ## CPU / CPU
 
@@ -70,7 +68,7 @@ explains what each one does, in case you want to run them by hand.
 | `systemd-analyze blame` | Slowest-starting services |
 | `journalctl -p 3 -b` | Error+ priority messages since boot |
 | `dmesg` | Kernel ring buffer (OOM, segfaults, panics) |
-| `ls /var/crash` | Crash dump files |
+| `find /var/crash -maxdepth 1 -name '*.crash'` | Crash dump files |
 
 ## Security / 安全
 
@@ -85,7 +83,7 @@ explains what each one does, in case you want to run them by hand.
 | Command | Purpose |
 |---|---|
 | `apt list --upgradable` | Debian/Ubuntu pending updates |
-| `dnf check-update` | Fedora/RHEL pending updates |
+| `dnf check-update`, `yum check-update` | Fedora/RHEL pending updates, with possible repository access and metadata refresh |
 
 ## Hardware / 硬件
 
@@ -102,3 +100,29 @@ explains what each one does, in case you want to run them by hand.
 |---|---|
 | `sensors` | CPU/motherboard temps (lm-sensors) |
 | `nvidia-smi --query-gpu=...` | NVIDIA GPU temp, util, power |
+
+## Native macOS light check / macOS 原生轻量检查
+
+| Command | Purpose |
+|---|---|
+| `sw_vers`, `sysctl`, `uptime` | OS, CPU count, memory size, load/uptime |
+| `memory_pressure -Q`, `sysctl vm.swapusage` | Memory pressure and swap snapshot |
+| `df -Pk` | Disk capacity and usage |
+| `ps -A -r` | Top CPU processes |
+
+The summary flags disk usage. Use CPU and memory pressure readings to guide troubleshooting.
+
+汇总标出磁盘使用率异常。排查卡顿时可结合 CPU 负载和内存压力读数。
+
+## Native Windows light check / Windows 原生轻量检查
+
+| Command | Purpose |
+|---|---|
+| `Get-CimInstance Win32_OperatingSystem` | Windows version and memory usage |
+| `Get-CimInstance Win32_Processor` | CPU model, core count, load reading |
+| `Get-CimInstance Win32_LogicalDisk` | Fixed-disk capacity and usage |
+| `Get-Process` | Top processes by working set |
+
+The summary flags memory and fixed disk usage. Run the check from a standard Windows PowerShell session.
+
+汇总标出内存和固定磁盘使用率异常。在普通 Windows PowerShell 会话中运行即可。

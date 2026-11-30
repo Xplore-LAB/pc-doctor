@@ -85,10 +85,12 @@ t() {
     en:overall_ok)   echo "Overall";;
     zh:tool_missing) echo "工具缺失：";;
     en:tool_missing) echo "Missing tool: ";;
-    zh:tool_install) echo "可使用以下命令安装";;
-    en:tool_install) echo "You can install it with";;
-    zh:recommend)    echo "建议";;
-    en:recommend)    echo "Recommendations";;
+    zh:findings)     echo "发现";;
+    en:findings)     echo "Findings";;
+    zh:incomplete)   echo "部分检查不可用；结果不完整";;
+    en:incomplete)   echo "Some checks were unavailable; this result is incomplete.";;
+    zh:tool_install) echo "部分检查已跳过；不同发行版的安装方法见 references/tools.md";;
+    en:tool_install) echo "Some checks were skipped; see references/tools.md for distro-specific installation options.";;
     zh:action)       echo "操作";;
     en:action)       echo "Action";;
     zh:need_root)    echo "（需 sudo 才能完整检测）";;
@@ -112,17 +114,18 @@ info()  { printf "${C_INFO}${G_INFO}${C_RESET} %s\n" "$*"; }
 dim()   { printf "${C_DIM}%s${C_RESET}\n" "$*"; }
 
 # ---------- Tool check ----------
-# need_tool <cmd> <apt-package>
-# Returns 0 if available. Warns & suggests install if missing.
+# need_tool <cmd> [package-name]
+# Returns 0 if available. Missing tools are documented without assuming a distro.
 declare -ga HC_MISSING_TOOLS=()
+declare -ga HC_UNAVAILABLE_CHECKS=()
+note_unavailable() { HC_UNAVAILABLE_CHECKS+=("$*"); }
 need_tool() {
   local cmd="$1"
-  local pkg="${2:-$1}"
   if command -v "$cmd" >/dev/null 2>&1; then
     return 0
   fi
   HC_MISSING_TOOLS+=("$cmd")
-  warn "$(t tool_missing) $cmd  —  $(t tool_install): sudo apt install -y $pkg"
+  warn "$(t tool_missing) $cmd — $(t tool_install)"
   return 1
 }
 
@@ -155,34 +158,53 @@ print_summary() {
   section summary
   local n_warn=${#HC_WARNINGS[@]}
   local n_crit=${#HC_CRITICALS[@]}
-  if (( n_crit == 0 && n_warn == 0 )); then
+  local n_missing=${#HC_MISSING_TOOLS[@]}
+  local n_unavailable=${#HC_UNAVAILABLE_CHECKS[@]}
+  local n_incomplete=$((n_missing + n_unavailable))
+
+  if (( n_crit == 0 && n_warn == 0 && n_incomplete == 0 )); then
     printf "${C_OK}${C_BOLD}✅ %s: HEALTHY${C_RESET}\n" "$(t overall_ok)"
     if [[ "$HC_LANG" == "zh" ]]; then
-      echo "各项指标在正常范围内，无需处理。"
+      echo "已执行的阈值检查均未发现异常。"
     else
-      echo "All indicators are within normal ranges. No action required."
+      echo "No threshold breaches were found in the checks that ran."
     fi
+  elif (( n_crit == 0 && n_warn == 0 && n_incomplete > 0 )); then
+    printf "${C_WARN}${C_BOLD}⚠️  %s: INCOMPLETE${C_RESET}\n" "$(t overall_ok)"
   else
     if (( n_crit > 0 )); then
       printf "${C_CRIT}${C_BOLD}❌ %s: CRITICAL${C_RESET}  " "$(t overall_ok)"
     else
       printf "${C_WARN}${C_BOLD}⚠️  %s: NEEDS ATTENTION${C_RESET}  " "$(t overall_ok)"
     fi
-    echo "(${n_crit} critical, ${n_warn} warnings)"
+    if (( n_incomplete > 0 )); then
+      echo "(${n_crit} critical, ${n_warn} warnings; ${n_incomplete} checks unavailable)"
+    else
+      echo "(${n_crit} critical, ${n_warn} warnings)"
+    fi
     if (( n_crit > 0 )); then
       echo
-      crit "$(t recommend) (CRITICAL):"
+      crit "$(t findings) (CRITICAL):"
       printf '  • %s\n' "${HC_CRITICALS[@]}"
     fi
     if (( n_warn > 0 )); then
       echo
-      warn "$(t recommend) (WARNING):"
+      warn "$(t findings) (WARNING):"
       printf '  • %s\n' "${HC_WARNINGS[@]}"
     fi
   fi
-  if (( ${#HC_MISSING_TOOLS[@]} > 0 )); then
+
+  if (( n_incomplete > 0 )); then
     echo
-    dim "$(t tool_install) (missing): sudo apt install -y ${HC_MISSING_TOOLS[*]}"
+    dim "$(t incomplete)"
+    if (( n_missing > 0 )); then
+      dim "$(t tool_install)"
+      printf '  • %s\n' "${HC_MISSING_TOOLS[@]}"
+    fi
+    if (( n_unavailable > 0 )); then
+      dim "Unavailable readings/checks:"
+      printf '  • %s\n' "${HC_UNAVAILABLE_CHECKS[@]}"
+    fi
   fi
 }
 

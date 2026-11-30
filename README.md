@@ -1,188 +1,48 @@
-# PC Doctor 🩺💻
+# PC Doctor
 
-> A bilingual computer health check skill for Claude Code. Two modes, zero dependencies, zero network calls (except connectivity ping).
->
-> 为 Claude Code 设计的中英双语电脑体检 skill。两种模式，零依赖，零网络调用（除连通性 ping 外）。
+When your computer slows down, storage runs low, or a Linux server needs a checkup, PC Doctor shows you CPU, memory, disk, and process readings. In Claude Code, it turns those readings into a short report with the findings to review first and a next step for each.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Linux](https://img.shields.io/badge/Platform-Linux-blue.svg)]()
-[![Bilingual](https://img.shields.io/badge/i18n-EN%20%2B%20中文-green.svg)]()
+[简体中文](README.zh-CN.md)
 
-## What it does / 功能
+## Quick start
 
-Inspects your Linux machine across **CPU, memory, disk, processes, network,
-services, temperatures, SMART disk health, security, and pending updates**.
-Two modes:
+Clone the repository or extract the Skill package. Place the folder containing SKILL.md in your Claude Code user skills directory as pc-doctor. To clone directly into that directory, run:
 
-| Mode | Command | Time | What it checks |
-|---|---|---|---|
-| Light  | `bash scripts/light.sh` | ~30s | OS, CPU, mem, disk, top procs, network, failed services |
-| Deep   | `bash scripts/deep.sh`  | ~3–5min | Everything in light + SMART, thermal, I/O, boot, logs, security, updates, hardware |
+~~~bash
+git clone https://github.com/xplore-lab/pc-doctor.git ~/.claude/skills/pc-doctor
+~~~
 
-It produces a structured report with ✅ ⚠️ ❌ icons and a **final summary
-listing every actionable finding**. The thresholds are conservative — we
-would rather under-warn than cry wolf.
+Enter **/pc-doctor** in Claude Code to start a light check. On Linux, use **/pc-doctor --deep** or **/pc-doctor deep** for disk SMART readings, temperatures, I/O, system logs, and more. You can also ask “My computer feels slow. Can you check CPU and memory?”
 
-## Installation / 安装
+## Choose a check
 
-### Option 1: As a Claude Code skill (recommended)
+Run the command from the project or Skill directory. The native macOS and Windows checks use built-in system tools.
 
-```bash
-git clone https://github.com/xplore-lab/pc-doctor.git \
-  ~/.claude/skills/pc-doctor
-```
-
-Then in Claude Code just type:
-
-```
-/pc-doctor         # light mode
-/pc-doctor --deep  # deep mode
-/pc-doctor deep    # also works
-```
-
-Claude will pick the right script and summarize the output for you in your
-preferred language.
-
-### Option 2: Standalone CLI
-
-```bash
-git clone https://github.com/xplore-lab/pc-doctor.git
-cd pc-doctor
-bash scripts/light.sh       # or deep.sh
-bash scripts/light.sh zh    # force Chinese output
-bash scripts/deep.sh  en    # force English output
-```
-
-## Requirements / 系统要求
-
-Linux (any distro). The scripts use only standard GNU coreutils + these
-common packages:
-
-```bash
-sudo apt install -y procps iproute2 systemd lm-sensors smartmontools \
-  sysstat dmidecode pciutils usbutils util-linux
-```
-
-`nvidia-smi` is optional — only needed if you have an NVIDIA GPU.
-
-The scripts **degrade gracefully** when tools are missing: they print a
-warning and skip the relevant section rather than failing.
-
-## Example output / 样例输出
-
-```
-╔════════════════════════════════════════════════════════════╗
-║  Computer Health Check Report                              ║
-║  Mode: LIGHT                                               ║
-║  Host: spark-44a8                                          ║
-║  Time: 2026-07-14 09:49:13 CST                             ║
-╚════════════════════════════════════════════════════════════╝
-
-━━━ CPU & Load ━━━
-OS:      Ubuntu 24.04.4 LTS  Kernel: 6.17.0-1021-nvidia
-Arch:    aarch64   Uptime: up 1 day, 9 hours, 41 minutes
-CPU:     Cortex-A725 + Cortex-X925  (big.LITTLE)
-Cores:   20 logical / 10 physical (1 socket × 10 cores)
-Load:    1m=0.33  5m=0.35  15m=0.48   (cores=20)
-✅ Load is normal
-
-━━━ Memory & Swap ━━━
-              total        used        free      shared  buff/cache   available
-Mem:          121Gi       113Gi       4.5Gi       117Mi       5.7Gi       8.5Gi
-Swap:          15Gi       5.2Gi        10Gi
-⚠️  Memory usage 93% — high
-ℹ️  Swap usage 32%
-
-━━━ Summary ━━━
-❌ Overall: CRITICAL  (1 critical, 1 warnings)
-
-❌ Recommendation (CRITICAL):
-  • 2 failed systemd units
-
-⚠️  Recommendation (WARNING):
-  • Memory usage 93% (>=80%)
-```
-
-See [`examples/sample-output-light.txt`](examples/sample-output-light.txt) and
-[`examples/sample-output-deep.txt`](examples/sample-output-deep.txt) for full real
-runs.
-
-## Thresholds / 阈值
-
-| Metric | WARN | CRITICAL |
+| Platform and mode | What it checks | Command |
 |---|---|---|
-| CPU load (1-min) | ≥ cores | ≥ 2× cores |
-| Memory % | ≥ 80% | ≥ 95% |
-| Swap % | ≥ 50% | — |
-| Disk % | ≥ 80% | ≥ 90% |
-| Inode % | ≥ 70% | ≥ 90% |
-| CPU temp | ≥ 70°C | ≥ 85°C |
-| GPU temp | ≥ 80°C | ≥ 90°C |
-| SMART reallocated | > 0 | — |
-| Pending apt updates | > 50 | — |
+| Linux light | CPU load, memory and swap, disk space and inodes, top processes, connectivity, listening port count, and failed systemd units | `bash scripts/light.sh` |
+| Linux deep | CPU and memory, disk I/O, temperatures, SMART, boot logs, crash records, ports and permissions, available updates, and hardware inventory | `bash scripts/deep.sh` |
+| macOS light | CPU load, memory pressure, swap, local disks, and top processes by CPU use | `bash scripts/light-macos.sh` |
+| Windows light | CPU load, memory, fixed disks, and top processes by memory use | `powershell.exe -NoProfile -File .\scripts\light-windows.ps1` |
 
-See [`references/thresholds.md`](references/thresholds.md) for the rationale
-behind every number.
+Pass `zh` or `en` to select the headings in a Linux report, for example `bash scripts/light.sh en`. Running the Linux scripts in WSL2 checks the WSL environment. Use the PowerShell script to check the Windows host.
 
-## Safety / 安全
+## Read the report
 
-- **Read-only.** The scripts never modify your system.
-- `sudo` is requested **only** for `smartctl` and `dmidecode` (both
-  read-only). If you decline sudo, those sections print a notice and
-  continue.
-- **No network calls** except `ping` to `1.1.1.1` and `8.8.8.8` for
-  reachability. Easy to comment out if you want zero network activity.
-- No files written outside stdout.
+Start with the summary and look at the readings behind each finding. Linux lists findings and checks it identified as unavailable. The macOS summary covers local disk usage. The Windows summary covers memory and fixed disks.
 
-## Platform support / 平台支持
+- **Storage is low.** Find the volume or drive named in the report, then review large files and folders on it.
+- **Slowdowns come and go.** Capture a second report during a slowdown and compare the readings.
+- **A drive reports a SMART warning.** Back up important files first, then review the drive health information and vendor guidance.
 
-| OS | Status |
-|---|---|
-| Ubuntu / Debian | ✅ Tested |
-| Fedora / RHEL / CentOS | ✅ Works (use `dnf install` instead of `apt`) |
-| Arch / Manjaro | ✅ Works |
-| macOS | ❌ Not supported (different tool names) — PRs welcome |
-| Windows (native) | ❌ Not supported |
-| Windows (WSL2) | ⚠️ Partial — sensors/SMART unavailable |
+[Light report example](examples/sample-output-light.txt) · [Deep report example](examples/sample-output-deep.txt) · [Threshold reference](references/thresholds.md). The examples use synthetic data.
 
-## Project structure / 项目结构
+## Tools and report sharing
 
-```
-pc-doctor/
-├── SKILL.md                          ← main skill entrypoint (bilingual)
-├── README.md                         ← this file (English)
-├── README.zh-CN.md                   ← 中文版说明
-├── LICENSE                           ← MIT
-├── CONTRIBUTING.md                   ← how to contribute
-├── scripts/
-│   ├── lib.sh                        ← shared helpers (colors, thresholds, summary)
-│   ├── light.sh                      ← ~30s check
-│   └── deep.sh                       ← ~5min check
-├── references/
-│   ├── commands.md                   ← what each command does
-│   ├── thresholds.md                 ← why each threshold was chosen
-│   └── tools.md                      ← how to install missing tools
-└── examples/
-    ├── sample-output-light.txt       ← example light run
-    └── sample-output-deep.txt        ← example deep run
-```
+Linux deep checks use tools for SMART, temperatures, and disk I/O. If the report lists a missing tool, see the [installation guide](references/tools.md) for your distribution. SMART and DMI readings depend on device support and available permissions. Linux light mode sends ICMP probes. Deep mode may contact package repositories and refresh local metadata when it checks for updates.
 
-## Contributing / 贡献
+The scripts print reports to the terminal. Before sharing, review details such as hostnames, usernames, network addresses, paths, and hardware identifiers. You decide whether to remove files, stop processes, or update software.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Top contributions we're hoping for:
+Compatibility checks cover Linux runs, simulated macOS disk output, and simulated Windows readings in PowerShell 7. Native macOS and Windows checks still need on-device verification.
 
-- macOS / Windows (WSL) support
-- More languages (Spanish, Japanese, French, …)
-- Additional check categories (Docker, Kubernetes, GPU workloads)
-- Smarter thresholds (e.g. swap pressure relative to RAM size)
-
-## Inspiration / 灵感
-
-Created because [anthropics/claude-code#1234](https://github.com/anthropics/claude-code/issues/1234)
-asked for it and nobody had shipped one yet. Also inspired by
-[Microsoft PC Health Check](https://www.microsoft.com/en-us/windows/pc-health-check-app),
-[HWiNFO](https://www.hwinfo.com/), and [Neofetch](https://github.com/dylanaraps/neofetch).
-
-## License / 许可证
-
-MIT — see [LICENSE](LICENSE).
+[Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

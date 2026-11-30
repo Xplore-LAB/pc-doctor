@@ -1,58 +1,50 @@
 # Threshold Reference / 阈值参考
 
-Every status icon in the health check is driven by a threshold. This
-file explains each one and why we picked it.
+Use these thresholds to prioritize findings in the report. The tables start with Linux readings and end with the macOS and Windows thresholds.
 
-体检里每一个状态图标都来自一个阈值。本文件解释每个阈值与选它的理由。
+按本页阈值决定先看哪些发现。前几张表适用于 Linux，文末列出 macOS 和 Windows 的阈值。
 
 ## Resource thresholds / 资源阈值
 
-| Metric / 指标 | Warn / 警告 | Critical / 严重 | Rationale / 理由 |
-|---|---|---|---|
-| CPU load (1-min avg) | ≥ cores | ≥ 2× cores | A system at 1× cores is busy but coping. At 2× it's saturated; processes are queueing. |
-| Memory used % | ≥ 80% | ≥ 95% | At 80% the kernel starts reclaiming cache; at 95% OOM is imminent. |
-| Swap used % | ≥ 50% | — | Heavy swapping is the classic "system feels slow" symptom. |
-| Disk used % | ≥ 80% | ≥ 90% | Most sysadmins agree. Above 90% logs grow, /tmp fills, things break. |
-| Inode used % | ≥ 70% | ≥ 90% | A disk with 5% space can still 100% fill inodes (mail spools, small files). |
-| Disk I/O util | — | ≥ 80% sustained | Storage is the bottleneck; queues grow, latency spikes. |
+| Metric / 指标 | Warn / 警告 | Critical / 严重 | Interpretation / 解释 |
+|---|---:|---:|---|
+| CPU load (1-min average) / CPU 负载（1 分钟） | ≥ logical cores / 逻辑核心数 | ≥ 2× logical cores / 逻辑核心数的 2 倍 | Load includes runnable and uninterruptible tasks. Compare readings during the symptom with per-CPU utilization. / 负载包含可运行和不可中断任务。结合卡顿时的负载和每核利用率排查。 |
+| Memory used / 内存使用率 | ≥ 80% | ≥ 95% | Review available memory and the processes using the most memory. / 结合可用内存和内存占用较高的进程来判断。 |
+| Swap used / 交换空间使用率 | ≥ 50% | — | Compare the snapshot with swap activity during the slowdown. / 在卡顿发生时查看换入和换出活动。 |
+| Disk used / 磁盘使用率 | ≥ 80% | ≥ 90% | Check the affected mount and available space. / 查看对应挂载点与剩余空间。 |
+| Inode used / inode 使用率 | ≥ 70% | ≥ 90% | Inodes can run out while byte capacity remains. / 即使还有剩余容量，inode 也可能耗尽。 |
+| Disk I/O utilization / 磁盘 I/O 利用率 | — | — | The deep report lists device samples at ≥ 80% as an observation. / 深度报告会提示利用率达到 80% 的设备采样。 |
 
 ## Thermal thresholds / 温度阈值
 
-| Component | Warn | Critical | Note |
-|---|---|---|---|
-| CPU core temp | 70°C | 85°C | Most CPUs throttle 90-100°C. Warn early to clean fans. |
-| GPU temp | 80°C | 90°C | NVIDIA throttles ~95°C. |
-| NVMe SSD temp | 55°C | 70°C | Thermal throttle starts ~70°C on most consumer drives. |
+| Reading / 读数 | Warn / 警告 | Critical / 严重 | Scope / 范围 |
+|---|---:|---:|---|
+| `sensors` temperature / `sensors` 温度 | ≥ 70°C | ≥ 85°C | Use the sensor label to identify the component. / 按传感器标签确认对应的硬件。 |
+| NVIDIA GPU temperature / NVIDIA 显卡温度 | ≥ 80°C | ≥ 90°C | Only when `nvidia-smi` is available. / 仅在可用 `nvidia-smi` 时检查。 |
 
-## SMART thresholds / SMART 阈值
+## SMART / 硬盘健康
 
-| Attribute | Action |
-|---|---|
-| Reallocated_Sector_Ct > 0 | ❌ CRITICAL — drive has bad blocks remapped. Back up data, replace soon. |
-| Current_Pending_Sector > 0 | ❌ CRITICAL — sectors awaiting remap. Often pre-cursor to reallocated. |
-| Reported_Uncorrect > 0 | ❌ CRITICAL — uncorrectable read errors. |
-| Temperature_Celsius ≥ 55 | ⚠️ WARN — drive running hot. |
-| Power_On_Hours > 30000 (~3.4yr) | ℹ️ INFO — getting old; monitor more closely. |
+| Reading / 读数 | Severity / 级别 | Guidance / 建议 |
+|---|---|---|
+| SMART overall-health not passed / SMART 总体健康未通过 | Warning / 警告 | Back up important files and inspect the device/vendor guidance. / 先备份重要数据，再查看设备或厂商建议。 |
+| Reallocated or pending sectors > 0 / 重映射或待处理扇区 > 0 | Critical / 严重 | Back up important data promptly, then review the drive health details. / 尽快备份重要数据，再核查磁盘健康详情。 |
 
-## Security thresholds / 安全阈值
+SMART coverage depends on the device, permissions, and controller. Mark missing readings as unavailable.
 
-| Check | Threshold |
-|---|---|
-| World-writable files in /etc | any = warn |
-| SUID binaries | listed (informational) |
-| Failed services | any = critical |
-| Open ports (LISTEN) | listed (informational) |
+SMART 读取取决于设备、权限和控制器。缺失的读数标为不可用。
 
-## Why these numbers / 为什么选这些数字
+## Other findings / 其他发现
 
-We deliberately picked **conservative** thresholds — better to under-warn
-than to spam the user with "everything is fine" false positives.
+- **Failed systemd units / 失败的 systemd 单元.** The light check flags them for review. Check the unit's role and its latest error against the symptom. / 轻量检查会给出复核提示。结合当前症状核对单元用途和最近一次报错。
+- **Ports and permissions / 端口与权限.** Review the process that owns a port and whether its configuration matches the intended use. / 核对端口所属进程及权限配置是否符合机器用途。
+- **ICMP / 网络探测.** Failed ping probes produce a warning. If connectivity is the concern, check the specific site or service the user needs. / ping 探测失败会报为警告。排查连通性时，检查用户实际使用的网站或服务。
 
-我们有意选择**保守**的阈值——少报警比乱报警更好。
+## macOS and Windows / macOS 与 Windows
 
-- **Memory 80/95**: matches [Linux kernel `watermark_scale_factor`](https://www.kernel.org/doc/html/latest/admin-guide/sysctl/vm.html) behavior. Below 80% the kernel happily reclaims cache; above 80% it starts killing reclaimable workloads.
-- **Disk 80/90**: industry standard. ext4 default reserved blocks is 5%, which kicks in around 95%.
-- **CPU load = cores**: a load average equal to core count means zero idle time. Load = 2× cores means processes are waiting *more than one full scheduler quantum* on average.
+| Platform and reading / 平台和读数 | Warn / 警告 | Critical / 严重 |
+|---|---:|---:|
+| macOS disk usage / 磁盘使用率 | ≥ 80% | ≥ 90% |
+| Windows fixed disk usage / 固定磁盘使用率 | ≥ 80% | ≥ 90% |
+| Windows memory usage / 内存使用率 | ≥ 80% | ≥ 95% |
 
-If you disagree, the thresholds are easy to tweak in `scripts/lib.sh` —
-search for `judge_pct` and the `case` blocks in `light.sh` / `deep.sh`.
+The native checks display CPU readings and macOS memory pressure for context. / 原生检查会显示 CPU 读数和 macOS 内存压力，供排查时参考。

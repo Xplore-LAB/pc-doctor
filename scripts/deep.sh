@@ -27,6 +27,8 @@ echo
 
 if command -v lscpu >/dev/null 2>&1; then
   lscpu | grep -E '^(Model name|Architecture|CPU\(s\)|Thread|Core|Socket|Vendor ID|CPU max MHz|CPU MHz|Cache|Flags)' | sed 's/^/  /'
+else
+  note_unavailable "CPU model/topology (lscpu)"
 fi
 
 read -r l1 l5 l15 _ < <(cat /proc/loadavg)
@@ -46,24 +48,30 @@ if command -v mpstat >/dev/null 2>&1; then
   echo
   echo "mpstat (1s sample):"
   mpstat -P ALL 1 1 2>/dev/null | tail -n +4
+else
+  note_unavailable "Per-CPU utilization (mpstat)"
 fi
 
 # ---------- 2. Memory ----------
 section section_mem
-free -h
-# Use raw (KB) output for arithmetic; -h appends units like 'Gi' that break math
-mem_pct=$(free | awk '/^Mem:/ {printf "%.0f", $3/$2*100}')
-swp_pct=$(free | awk '/^Swap:/ {if ($2+0>0) printf "%.0f", $3/$2*100; else print "0"}')
-judge_pct "$mem_pct" 80 95 >/dev/null
-case $? in
-  2) crit "Memory ${mem_pct}%"; record crit "Memory ${mem_pct}% (>=95%)";;
-  1) warn "Memory ${mem_pct}%"; record warn "Memory ${mem_pct}% (>=80%)";;
-  *) ok "Memory ${mem_pct}%";;
-esac
-if (( swp_pct >= 50 )); then
-  warn "Swap ${swp_pct}%"; record warn "Swap ${swp_pct}% (>=50%)"
+if command -v free >/dev/null 2>&1; then
+  free -h
+  # Use raw (KB) output for arithmetic; -h appends units like 'Gi' that break math
+  mem_pct=$(free | awk '/^Mem:/ {printf "%.0f", $3/$2*100}')
+  swp_pct=$(free | awk '/^Swap:/ {if ($2+0>0) printf "%.0f", $3/$2*100; else print "0"}')
+  judge_pct "$mem_pct" 80 95 >/dev/null
+  case $? in
+    2) crit "Memory ${mem_pct}%"; record crit "Memory ${mem_pct}% (>=95%)";;
+    1) warn "Memory ${mem_pct}%"; record warn "Memory ${mem_pct}% (>=80%)";;
+    *) ok "Memory ${mem_pct}%";;
+  esac
+  if (( swp_pct >= 50 )); then
+    warn "Swap ${swp_pct}%"; record warn "Swap ${swp_pct}% (>=50%)"
+  else
+    info "Swap ${swp_pct}%"
+  fi
 else
-  info "Swap ${swp_pct}%"
+  note_unavailable "Memory and swap (free)"
 fi
 
 # Hugepages
@@ -80,22 +88,28 @@ fi
 
 # ---------- 3. Disks ----------
 section section_disk
-df -h --output=source,size,used,avail,pcent,target 2>/dev/null | grep -vE '^(tmpfs|devtmpfs|udev|overlay|shm)' | head -20
-echo
-echo "Block devices:"
-if command -v lsblk >/dev/null 2>&1; then
-  lsblk -o NAME,SIZE,ROTA,TYPE,MODEL,MOUNTPOINT,FSTYPE 2>/dev/null | head -30
+if command -v df >/dev/null 2>&1; then
+    df -h --output=source,size,used,avail,pcent,target 2>/dev/null | grep -vE '^(tmpfs|devtmpfs|udev|overlay|shm)' | head -20
+  echo
+  echo "Block devices:"
+  if command -v lsblk >/dev/null 2>&1; then
+    lsblk -o NAME,SIZE,ROTA,TYPE,MODEL,MOUNTPOINT,FSTYPE 2>/dev/null | head -30
+  else
+    note_unavailable "Block-device and disk inventory (lsblk)"
+  fi
+  echo
+  while IFS= read -r line; do
+    read -r pct mount <<< "$line"
+    pct=${pct%%%}
+    judge_pct "$pct" 80 90 >/dev/null
+    case $? in
+      2) crit "Mount $mount ${pct}%"; record crit "Mount $mount ${pct}%";;
+      1) warn "Mount $mount ${pct}%"; record warn "Mount $mount ${pct}%";;
+    esac
+  done < <(df --output=pcent,target -x tmpfs -x devtmpfs -x overlay -x squashfs 2>/dev/null | tail -n +2 | awk '$1+0 > 0')
+else
+  note_unavailable "Disk and inode usage (df)"
 fi
-echo
-while IFS= read -r line; do
-  pct=$(echo "$line" | awk '{print $5}' | tr -d '%')
-  mount=$(echo "$line" | awk '{print $6}')
-  judge_pct "$pct" 80 90 >/dev/null
-  case $? in
-    2) crit "Mount $mount ${pct}%"; record crit "Mount $mount ${pct}%";;
-    1) warn "Mount $mount ${pct}%"; record warn "Mount $mount ${pct}%";;
-  esac
-done < <(df --output=pcent,target -x tmpfs -x devtmpfs -x overlay -x squashfs 2>/dev/null | tail -n +2 | awk '$1+0 > 0')
 
 # ---------- 4. Disk I/O ----------
 section section_io
@@ -105,48 +119,49 @@ if command -v iostat >/dev/null 2>&1; then
   # Flag high utilization
   iostat -dx 1 2 2>/dev/null | awk 'NR>6 && $NF+0 >= 80 {print "  High util on " $1 ": " $NF "%"}' | head -5
 else
-  dim "(iostat missing — install sysstat)"
+  dim "(iostat missing — see references/tools.md)"
+  note_unavailable "Disk I/O (iostat)"
 fi
 if command -v vmstat >/dev/null 2>&1; then
   echo
   echo "vmstat (1s sample):"
   vmstat 1 2 2>/dev/null | tail -n +4
+else
+  note_unavailable "System activity snapshot (vmstat)"
 fi
 
 # ---------- 5. Thermal ----------
 section section_temp
-if command -v sensors >/dev/null 2>&1; then
-  sensors 2>/dev/null
-  # Threshold checks on CPU temps
-  sensors 2>/dev/null | awk '
-    /°C/ {
-      for (i=1; i<=NF; i++) {
-        if ($i ~ /°C/) {
-          t = $i; gsub(/[^0-9.\-]/, "", t);
-          if (t+0 != 0 && t+0 >= 85) { print "CRIT: " $0; crit_flag=1 }
-          else if (t+0 != 0 && t+0 >= 70) { print "WARN: " $0; warn_flag=1 }
-        }
-      }
+if sensor_rows=$(sensors 2>/dev/null); then
+  printf '%s\n' "$sensor_rows"
+  # Only grade the measured value after the label. Parentheses carry configured limits.
+  while IFS= read -r finding; do
+    severity=${finding%%:*}
+    message=${finding#*: }
+    case "$severity" in
+      crit) crit "$message"; record crit "$message";;
+      warn) warn "$message"; record warn "$message";;
+      unavailable) note_unavailable "$message";;
+    esac
+  done < <(printf '%s\n' "$sensor_rows" | awk '
+    match($0, /:[[:space:]]*[+-]?[0-9]+([.][0-9]+)?[[:space:]]*°C/) {
+      label = substr($0, 1, RSTART - 1)
+      temp = substr($0, RSTART + 1, RLENGTH - 1)
+      sub(/^[[:space:]]+/, "", temp)
+      measured++
+      if (temp+0 >= 85) print "crit: " label " " temp
+      else if (temp+0 >= 70) print "warn: " label " " temp
     }
-    END {
-      if (crit_flag) exit 2
-      if (warn_flag) exit 1
-      exit 0
-    }
-  '
-  case $? in
-    2) record crit "CPU/GPU temperature >= 85°C";;
-    1) record warn "CPU/GPU temperature >= 70°C";;
-  esac
+    END { if (!measured) print "unavailable: Thermal readings (sensors)" }')
 else
-  dim "(lm-sensors missing — sudo apt install lm-sensors && sudo sensors-detect)"
+  note_unavailable "Thermal readings (sensors unavailable or inaccessible)"
 fi
 if command -v nvidia-smi >/dev/null 2>&1; then
   echo
   echo "GPU (nvidia-smi):"
   nvidia-smi --query-gpu=index,name,temperature.gpu,utilization.gpu,utilization.memory,memory.used,memory.total,power.draw --format=table 2>/dev/null || dim "(no NVIDIA GPU)"
   gpu_temp=$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader 2>/dev/null | head -1)
-  if [[ -n "$gpu_temp" ]]; then
+  if [[ "$gpu_temp" =~ ^[0-9]+$ ]]; then
     if (( gpu_temp >= 90 )); then
       crit "GPU temperature ${gpu_temp}°C"
       record crit "GPU temperature ${gpu_temp}°C (>=90°C)"
@@ -156,13 +171,20 @@ if command -v nvidia-smi >/dev/null 2>&1; then
     else
       ok "GPU temperature ${gpu_temp}°C"
     fi
+  else
+    note_unavailable "NVIDIA GPU temperature (nvidia-smi)"
   fi
 fi
 
 # ---------- 6. SMART disk health ----------
 section section_smart
-need_tool smartctl smartmontools || true
-disks=$(lsblk -dno NAME 2>/dev/null | grep -vE '^(loop|ram)')
+need_tool smartctl || true
+if command -v lsblk >/dev/null 2>&1; then
+  disks=$(lsblk -dno NAME 2>/dev/null | grep -vE '^(loop|ram)')
+else
+  disks=""
+  note_unavailable "SMART device discovery (lsblk)"
+fi
 for d in $disks; do
   dev="/dev/$d"
   echo "── $dev ──"
@@ -173,7 +195,8 @@ for d in $disks; do
   fi
   # Skip devices that smartctl can't probe (USB bridges, etc.)
   if echo "$out" | grep -qiE 'unknown usb|please specify device type|permission denied|open device.*failed'; then
-    dim "  (smartctl cannot access this device — likely needs '-d' flag or sudo)"
+    dim "  (smartctl cannot access this device — likely needs '-d' flag or permission)"
+    note_unavailable "SMART reading for $dev"
     echo
     continue
   fi
@@ -197,7 +220,9 @@ for d in $disks; do
   fi
   echo
 done
-dim "$(t need_root)"
+if ! has_sudo; then
+  dim "$(t need_root)"
+fi
 
 # ---------- 7. Boot / logs ----------
 section section_boot
@@ -209,14 +234,21 @@ if command -v systemd-analyze >/dev/null 2>&1; then
   systemd-analyze blame 2>/dev/null | head -5
 else
   dim "(systemd-analyze not available)"
+  note_unavailable "Boot performance (systemd-analyze)"
 fi
 echo
 echo "Kernel errors since boot:"
-err_total=$(journalctl -p 3 -b --no-pager -q 2>/dev/null | wc -l)
-# Count distinct error patterns (strip PIDs/timestamps) to detect spam vs diversity
-err_distinct=$(journalctl -p 3 -b --no-pager -q 2>/dev/null \
-  | sed -E 's/[0-9]+/N/g; s/^[^ ]+ //; s/ [0-9]{2}:[0-9]{2}:[0-9]{2} / TIME /' \
-  | sort -u | wc -l)
+if command -v journalctl >/dev/null 2>&1 && journalctl -n 0 --no-pager >/dev/null 2>&1; then
+  err_total=$(journalctl -p 3 -b --no-pager -q 2>/dev/null | wc -l)
+  # Count distinct error patterns (strip PIDs/timestamps) to detect spam vs diversity
+  err_distinct=$(journalctl -p 3 -b --no-pager -q 2>/dev/null \
+    | sed -E 's/[0-9]+/N/g; s/^[^ ]+ //; s/ [0-9]{2}:[0-9]{2}:[0-9]{2} / TIME /' \
+    | sort -u | wc -l)
+else
+  err_total=0
+  err_distinct=0
+  note_unavailable "Boot-time system logs (journalctl unavailable or inaccessible)"
+fi
 echo "  $err_total error/crit messages ($err_distinct unique patterns)"
 if (( err_total > 0 )); then
   journalctl -p 3 -b --no-pager -q 2>/dev/null | tail -10
@@ -234,12 +266,17 @@ fi
 # ---------- 8. Recent crashes / OOM ----------
 section section_crash
 echo "Last 5 OOM events:"
-dmesg 2>/dev/null | grep -iE 'out of memory|oom' | tail -5 || dim "(no dmesg access)"
+if dmesg >/dev/null 2>&1; then
+  dmesg 2>/dev/null | grep -iE 'out of memory|oom' | tail -5 || true
+else
+  dim "(dmesg unavailable or inaccessible)"
+  note_unavailable "Kernel OOM/crash details (dmesg)"
+fi
 echo
 echo "Last 5 segfaults / kernel panics:"
 dmesg 2>/dev/null | grep -iE 'segfault|kernel panic|hardware error' | tail -5 || true
 echo
-if command -v journalctl >/dev/null 2>&1; then
+if command -v find >/dev/null 2>&1; then
   echo "Crash dump files:"
   crash_count=$(find /var/crash -maxdepth 1 -name '*.crash' 2>/dev/null | wc -l)
   if (( crash_count > 0 )); then
@@ -252,6 +289,8 @@ if command -v journalctl >/dev/null 2>&1; then
   else
     info "No crash dumps in /var/crash"
   fi
+else
+  note_unavailable "Crash-dump inventory (find)"
 fi
 
 # ---------- 9. Security & ports ----------
@@ -262,6 +301,8 @@ if command -v ss >/dev/null 2>&1; then
   echo
   echo "Established external connections (top 10):"
   ss -tnp state established 2>/dev/null | grep -v "127.0.0.1\|::1" | head -10
+else
+  note_unavailable "Listening ports and external connections (ss)"
 fi
 echo
 echo "World-writable sensitive files (heuristic):"
@@ -278,7 +319,7 @@ if command -v apt >/dev/null 2>&1; then
   if (( upgradable > 0 )); then
     apt list --upgradable 2>/dev/null | head -10
     if (( upgradable > 50 )); then
-      warn "$upgradable packages need updating — consider 'sudo apt update && sudo apt upgrade'"
+      warn "$upgradable packages have updates available — review the listed packages before deciding whether to update"
       record warn "$upgradable pending apt updates"
     elif (( upgradable > 0 )); then
       info "$upgradable pending updates"
@@ -291,7 +332,8 @@ elif command -v dnf >/dev/null 2>&1; then
 elif command -v yum >/dev/null 2>&1; then
   yum check-update -q 2>/dev/null | head -10
 else
-  dim "(no apt/dnf/yum found)"
+  dim "(no supported package manager found)"
+  note_unavailable "Pending package updates (apt/dnf/yum)"
 fi
 
 # ---------- 11. Hardware inventory ----------
@@ -299,11 +341,15 @@ section section_hw
 echo "PCI devices:"
 if command -v lspci >/dev/null 2>&1; then
   lspci 2>/dev/null | head -30
+else
+  note_unavailable "PCI hardware inventory (lspci)"
 fi
 echo
 echo "USB devices:"
 if command -v lsusb >/dev/null 2>&1; then
   lsusb 2>/dev/null | head -10
+else
+  note_unavailable "USB hardware inventory (lsusb)"
 fi
 echo
 echo "DMI / SMBIOS:"
@@ -314,7 +360,10 @@ if command -v dmidecode >/dev/null 2>&1; then
     sudo dmidecode -t memory 2>/dev/null | grep -E 'Size|Speed|Manufacturer|Configured' | head -10
   else
     dim "$(t need_root) — try: sudo dmidecode -t system"
+    note_unavailable "DMI/SMBIOS inventory (requires sudo)"
   fi
+else
+  note_unavailable "DMI/SMBIOS inventory (dmidecode)"
 fi
 
 # ---------- Final summary ----------

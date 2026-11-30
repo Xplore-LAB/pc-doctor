@@ -1,29 +1,17 @@
 # Missing tools / 缺失工具
 
-If the health check complains about a missing tool, here's what to
-install. All packages are available in the standard repositories of
-major Linux distributions.
+Use the package list for your distribution when the report identifies a missing tool.
 
-如果体检脚本提示某个工具缺失，下面是安装方法。
+报告提示工具缺失时，按发行版查看对应软件包。
 
 ## Debian / Ubuntu
 ```bash
 sudo apt update
-sudo apt install -y \
-  procps        # ps, free, uptime, vmstat, sysctl
-  lsof          # not used yet but handy
-  iproute2      # ip, ss
-  systemd       # systemctl, systemd-analyze, journalctl
-  lm-sensors    # sensors
-  smartmontools # smartctl
-  sysstat       # iostat, mpstat
-  dmidecode     # DMI/SMBIOS
-  pciutils      # lspci
-  usbutils      # lsusb
-  util-linux    # lsblk, lsmem, etc.
-  curl wget     # for connectivity
-  nvidia-utils-<nvidia-driver-version>  # nvidia-smi (only on NVIDIA systems)
+sudo apt install -y procps iproute2 systemd lm-sensors smartmontools \
+  sysstat dmidecode pciutils usbutils util-linux
 ```
+
+Choose the NVIDIA driver package for your distribution to enable GPU readings.
 
 ## RHEL / Fedora / CentOS
 ```bash
@@ -38,33 +26,20 @@ sudo pacman -S lm_sensors smartmontools sysstat dmidecode \
   pciutils usbutils util-linux iproute2 nvidia-utils
 ```
 
-## macOS
-Not officially supported — most commands differ (`vm_stat` vs `vmstat`,
-`diskutil` vs `lsblk`, no SMART without `smartmontools` from Homebrew,
-no `sensors`). For macOS use `Apple Diagnostics` (hold D at boot) or
-`Hardware IO Tools for Xcode`.
+## macOS / Windows
 
-If you'd like to add macOS support, PRs welcome — see `CONTRIBUTING.md`.
+Both native light checks use tools included with the operating system. Find the command for your machine in [the Skill instructions](../SKILL.md).
 
-## Windows (WSL)
-Works inside WSL2 with the caveat that:
-- `sensors` returns nothing (no thermal access from WSL)
-- `nvidia-smi` works if you have the Windows NVIDIA driver + WSL CUDA
-- `smartctl` works for SMART but device paths differ (`/dev/sdX` vs `/dev/nvme0n1`)
-- `systemd-analyze` requires systemd-as-WSL-init (Windows 11 22H2+)
+macOS 与 Windows 原生轻量检查使用系统自带工具。运行命令见 [Skill 说明](../SKILL.md)。
 
-## Sensors first-run / 第一次跑 sensors
-`lm-sensors` needs a one-time hardware probe:
-```bash
-sudo sensors-detect   # answer 'yes' to all
-sudo service kmod start   # or reboot
-sensors                 # now shows temps
-```
+## WSL2
 
-## smartctl permissions / smartctl 权限
-To run smartctl without sudo, add yourself to the `disk` group:
-```bash
-sudo usermod -aG disk $USER
-# log out and back in
-```
-Or run the script with sudo — it's safe (read-only).
+Run the Linux checks to inspect the WSL environment. For Windows host readings, run the native PowerShell script. WSL storage, temperature, and service data depend on device passthrough and the distribution's systemd configuration.
+
+Linux 脚本检查 WSL 环境。Windows 主机读数由原生 PowerShell 脚本采集。WSL 内的存储、温度和服务信息取决于设备透传及发行版的 systemd 配置。
+
+## Linux hardware readings / Linux 硬件读数
+
+For SMART and DMI readings, the deep check uses available device access and existing non-interactive `sudo` permissions. If a device reading is unavailable, review the access message and the device's documentation.
+
+深度检查使用现有设备访问权限及非交互式 `sudo` 权限读取 SMART 和 DMI。遇到读数不可用时，查看权限提示和设备说明。

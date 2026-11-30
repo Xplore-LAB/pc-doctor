@@ -32,6 +32,8 @@ if command -v lscpu >/dev/null 2>&1; then
   sockets=$(lscpu | awk '/^Socket\(s\)/ {print $2; exit}')
   phys=$(( ${cores_per_socket:-1} * ${sockets:-1} ))
   echo "Cores:   $(nproc) logical / $phys physical ($sockets socket × ${cores_per_socket:-?} cores)"
+else
+  note_unavailable "CPU model/topology (lscpu)"
 fi
 
 # Load average
@@ -73,6 +75,8 @@ if command -v free >/dev/null 2>&1; then
   else
     info "Swap usage ${swp_pct}%"
   fi
+else
+  note_unavailable "Memory and swap (free)"
 fi
 
 # ---------- Disks ----------
@@ -81,8 +85,8 @@ if command -v df >/dev/null 2>&1; then
   df -h --output=source,size,used,avail,pcent,target 2>/dev/null | grep -vE '^(tmpfs|devtmpfs|udev|overlay|shm)'
   echo
   while IFS= read -r line; do
-    pct=$(echo "$line" | awk '{print $5}' | tr -d '%')
-    mount=$(echo "$line" | awk '{print $6}')
+    read -r pct mount <<< "$line"
+    pct=${pct%%%}
     judge_pct "$pct" 80 90 >/dev/null
     case $? in
       2) crit "Mount $mount at ${pct}% — critically full"; record crit "Mount $mount ${pct}% full";;
@@ -91,17 +95,21 @@ if command -v df >/dev/null 2>&1; then
   done < <(df --output=pcent,target -x tmpfs -x devtmpfs -x overlay -x squashfs 2>/dev/null | tail -n +2 | awk '$1+0 > 0')
 
   # inode check
-  if df -i >/dev/null 2>&1; then
+  if inode_rows=$(df --output=ipcent,target -x tmpfs -x devtmpfs -x overlay 2>/dev/null); then
     while IFS= read -r line; do
-      pct=$(echo "$line" | awk '{print $5}' | tr -d '%')
-      mount=$(echo "$line" | awk '{print $6}')
+      read -r pct mount <<< "$line"
+      pct=${pct%%%}
       judge_pct "$pct" 70 90 >/dev/null
       case $? in
         2) crit "Mount $mount inodes ${pct}% — near exhaustion"; record crit "Mount $mount inodes ${pct}%";;
         1) warn "Mount $mount inodes ${pct}% — high";            record warn "Mount $mount inodes ${pct}%";;
       esac
-    done < <(df -i --output=pcent,target -x tmpfs -x devtmpfs -x overlay 2>/dev/null | tail -n +2 | awk '$1+0 > 50')
+    done < <(printf '%s\n' "$inode_rows" | awk 'NR > 1 && $1 ~ /^[0-9]+%$/')
+  else
+    note_unavailable "Inode usage (df)"
   fi
+else
+  note_unavailable "Disk and inode usage (df)"
 fi
 
 # ---------- Top processes ----------
@@ -112,6 +120,8 @@ if command -v ps >/dev/null 2>&1; then
   echo
   echo "Top 5 by MEM:"
   ps -eo pid,user,pcpu,pmem,comm --sort=-pmem | head -6
+else
+  note_unavailable "Top processes (ps)"
 fi
 
 # ---------- Network ----------
@@ -122,6 +132,8 @@ if command -v ip >/dev/null 2>&1; then
   echo
   echo "Routes:"
   ip route show default 2>/dev/null
+else
+  note_unavailable "Network interfaces/routes (ip)"
 fi
 echo
 echo "Connectivity:"
@@ -131,28 +143,32 @@ if command -v ping >/dev/null 2>&1; then
   elif ping -c 2 -W 2 8.8.8.8 >/dev/null 2>&1; then
     ok "Internet reachable (8.8.8.8)"
   else
-    crit "Internet unreachable"
-    record crit "No internet connectivity"
+    warn "Ping probes failed or were blocked; internet access is not confirmed"
+    record warn "ICMP reachability probes failed or were blocked"
   fi
+else
+  note_unavailable "Network reachability (ping)"
 fi
 if command -v ss >/dev/null 2>&1; then
   listening=$(ss -tlnH 2>/dev/null | wc -l)
   info "$listening TCP ports in LISTEN state"
+else
+  note_unavailable "Listening TCP port count (ss)"
 fi
 
 # ---------- Failed services ----------
 section section_svc
-if command -v systemctl >/dev/null 2>&1; then
-  failed=$(systemctl --failed --no-legend --no-pager 2>/dev/null | wc -l)
+if failed_units=$(systemctl --failed --plain --no-legend --no-pager 2>/dev/null); then
+  failed=$(printf '%s\n' "$failed_units" | awk 'NF {n++} END {print n+0}')
   if (( failed == 0 )); then
     ok "No failed systemd units"
   else
-    crit "$failed failed systemd units:"
-    systemctl --failed --no-pager --no-legend 2>/dev/null | head -10
-    record crit "$failed failed systemd units"
+    warn "$failed failed systemd units (inspect whether they are relevant):"
+    printf '%s\n' "$failed_units" | head -10
+    record warn "$failed failed systemd units; relevance not assessed"
   fi
 else
-  dim "(systemctl not available — skipping)"
+  note_unavailable "Failed systemd services (systemctl unavailable or inaccessible)"
 fi
 
 # ---------- Done ----------

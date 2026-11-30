@@ -1,176 +1,48 @@
-# PC Doctor 🩺💻
+# PC Doctor · 电脑体检
 
-> 为 Claude Code 设计的中英双语电脑体检 skill。两种模式，零依赖，零网络调用（除连通性 ping 外）。
->
-> A bilingual computer health check skill for Claude Code. Two modes, zero dependencies, zero network calls (except connectivity ping).
+电脑卡顿、磁盘快满，或者想给服务器做一次巡检时，用 PC Doctor 查看 CPU、内存、磁盘和进程。Claude Code 会从报告中提取关键读数、标出优先处理的发现，并给出下一步排查建议。
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Linux](https://img.shields.io/badge/Platform-Linux-blue.svg)]()
-[![Bilingual](https://img.shields.io/badge/i18n-EN%20%2B%20中文-green.svg)]()
+[English](README.md)
 
-## 功能
+## 快速开始
 
-全面检查你的 Linux 机器，覆盖 **CPU、内存、磁盘、进程、网络、服务、温度、SMART 硬盘健康、安全与待更新包**。两种模式：
+在克隆仓库或解压 Skill 包后，把含有 SKILL.md 的目录放到 Claude Code 的用户技能目录，命名为 pc-doctor。也可以直接克隆：
 
-| 模式 | 命令 | 耗时 | 检查项 |
-|---|---|---|---|
-| 轻量  | `bash scripts/light.sh` | ~30 秒 | 系统、CPU、内存、磁盘、Top 进程、网络、失败服务 |
-| 深度  | `bash scripts/deep.sh`  | ~3–5 分钟 | 轻量全部 + SMART、温度、I/O、启动、日志、安全、更新、硬件清单 |
+~~~bash
+git clone https://github.com/xplore-lab/pc-doctor.git ~/.claude/skills/pc-doctor
+~~~
 
-输出结构化报告，带 ✅ ⚠️ ❌ 图标，**末尾汇总每一条可操作的发现**。阈值设得保守——宁可不报，也不乱报。
+在 Claude Code 输入 **/pc-doctor** 开始轻量体检。Linux 上可用 **/pc-doctor --deep** 或 **/pc-doctor deep** 查看硬盘 SMART、温度、磁盘 I/O 和系统日志等信息。也可以直接说“电脑有点卡，帮我检查 CPU 和内存”。
 
-## 安装
+## 按平台选择检查
 
-### 方式一：作为 Claude Code skill（推荐）
+从项目或 Skill 目录运行对应命令。macOS 和 Windows 的原生轻量检查使用系统自带工具。
 
-```bash
-git clone https://github.com/xplore-lab/pc-doctor.git \
-  ~/.claude/skills/pc-doctor
-```
-
-然后在 Claude Code 里直接说：
-
-```
-/pc-doctor         # 轻量
-/pc-doctor --deep  # 深度
-/pc-doctor deep    # 也行
-```
-
-Claude 会自动选对应脚本并用你偏好的语言汇总结果。
-
-### 方式二：独立 CLI
-
-```bash
-git clone https://github.com/xplore-lab/pc-doctor.git
-cd pc-doctor
-bash scripts/light.sh       # 或 deep.sh
-bash scripts/light.sh zh    # 强制中文
-bash scripts/deep.sh  en    # 强制英文
-```
-
-## 系统要求
-
-任意 Linux 发行版。脚本只用 GNU coreutils + 这些常见包：
-
-```bash
-sudo apt install -y procps iproute2 systemd lm-sensors smartmontools \
-  sysstat dmidecode pciutils usbutils util-linux
-```
-
-`nvidia-smi` 可选——只有 NVIDIA 显卡才需要。
-
-脚本**优雅降级**：缺工具时会打印警告并跳过对应小节，不会直接报错退出。
-
-## 样例输出
-
-```
-╔════════════════════════════════════════════════════════════╗
-║  电脑体检报告                                              ║
-║  Mode: LIGHT                                               ║
-║  Host: spark-44a8                                          ║
-║  Time: 2026-07-14 09:49:13 CST                             ║
-╚════════════════════════════════════════════════════════════╝
-
-━━━ CPU 与负载 ━━━
-OS:      Ubuntu 24.04.4 LTS  Kernel: 6.17.0-1021-nvidia
-Arch:    aarch64   Uptime: up 1 day, 9 hours, 41 minutes
-CPU:     Cortex-A725 + Cortex-X925  (big.LITTLE)
-Cores:   20 logical / 10 physical (1 socket × 10 cores)
-Load:    1m=0.33  5m=0.35  15m=0.48   (cores=20)
-✅ Load is normal
-
-━━━ 内存与交换 ━━━
-              total        used        free      shared  buff/cache   available
-Mem:          121Gi       113Gi       4.5Gi       117Mi       5.7Gi       8.5Gi
-Swap:          15Gi       5.2Gi        10Gi
-⚠️  Memory usage 93% — high
-ℹ️  Swap usage 32%
-
-━━━ 汇总 ━━━
-❌ 整体状态: CRITICAL  (1 critical, 1 warnings)
-
-❌ 建议 (CRITICAL):
-  • 2 failed systemd units
-
-⚠️  建议 (WARNING):
-  • Memory usage 93% (>=80%)
-```
-
-完整样例见 [`examples/sample-output-light.txt`](examples/sample-output-light.txt) 和
-[`examples/sample-output-deep.txt`](examples/sample-output-deep.txt)。
-
-## 阈值
-
-| 指标 | 警告 | 严重 |
+| 系统与模式 | 适合检查 | 命令 |
 |---|---|---|
-| CPU 负载（1 分钟） | ≥ 核心数 | ≥ 2× 核心数 |
-| 内存 % | ≥ 80% | ≥ 95% |
-| 交换 % | ≥ 50% | — |
-| 磁盘 % | ≥ 80% | ≥ 90% |
-| inode % | ≥ 70% | ≥ 90% |
-| CPU 温度 | ≥ 70°C | ≥ 85°C |
-| GPU 温度 | ≥ 80°C | ≥ 90°C |
-| SMART 重映射扇区 | > 0 | — |
-| 待更新包 | > 50 | — |
+| Linux 轻量 | CPU 负载、内存与交换空间、磁盘与 inode、高占用进程、连通性、监听端口数和 systemd 服务状态 | `bash scripts/light.sh` |
+| Linux 深度 | CPU 与内存、磁盘 I/O、温度、SMART、启动日志、崩溃记录、端口与权限、待更新软件和硬件清单 | `bash scripts/deep.sh` |
+| macOS 轻量 | CPU 负载、内存压力、交换空间、本地磁盘和 CPU 占用较高的进程 | `bash scripts/light-macos.sh` |
+| Windows 轻量 | CPU 负载、内存、固定磁盘和内存占用较高的进程 | `powershell.exe -NoProfile -File .\scripts\light-windows.ps1` |
 
-每个数字的取舍逻辑见 [`references/thresholds.md`](references/thresholds.md)。
+Linux 脚本可传入 `zh` 或 `en` 选择报告标题的语言，例如 `bash scripts/light.sh zh`。WSL2 中的 Linux 脚本检查 WSL 环境。要看 Windows 主机，请运行 PowerShell 脚本。
 
-## 安全
+## 读报告
 
-- **只读。** 脚本从不修改你的系统。
-- `sudo` **只用于** `smartctl` 和 `dmidecode`（都只读）。拒绝 sudo 就跳过对应小节。
-- **无网络调用**（除 ping `1.1.1.1` 和 `8.8.8.8` 测连通性外）。要彻底离线把 ping 那段注释掉。
-- 不在 stdout 外写任何文件。
+先看体检汇总，再按提示查看对应读数。Linux 会列出异常和已识别的不可用检查项。macOS 汇总本地磁盘，Windows 汇总内存和固定磁盘。
 
-## 平台支持
+- **系统盘快满**。先找出报告标出的盘符或挂载点，再检查大文件和目录。
+- **电脑间歇卡顿**。在卡顿发生时再采一次，结合两次报告判断异常是否持续。
+- **SMART 报警**。优先备份重要数据，再核查磁盘健康和厂商建议。
 
-| 系统 | 状态 |
-|---|---|
-| Ubuntu / Debian | ✅ 已测 |
-| Fedora / RHEL / CentOS | ✅ 可用（用 `dnf install`） |
-| Arch / Manjaro | ✅ 可用 |
-| macOS | ❌ 不支持（命令名差异大）——欢迎 PR |
-| Windows（原生） | ❌ 不支持 |
-| Windows（WSL2） | ⚠️ 部分可用——sensors/SMART 不可用 |
+[轻量报告样例](examples/sample-output-light.txt) · [深度报告样例](examples/sample-output-deep.txt) · [各平台阈值](references/thresholds.md)。样例使用合成数据。
 
-## 项目结构
+## 运行环境与报告分享
 
-```
-pc-doctor/
-├── SKILL.md                          ← skill 入口（中英双语）
-├── README.md                         ← 英文说明
-├── README.zh-CN.md                   ← 本文件
-├── LICENSE                           ← MIT
-├── CONTRIBUTING.md                   ← 贡献指南
-├── scripts/
-│   ├── lib.sh                        ← 共享工具（颜色、阈值、汇总）
-│   ├── light.sh                      ← 30 秒版
-│   └── deep.sh                       ← 5 分钟版
-├── references/
-│   ├── commands.md                   ← 每条命令的作用
-│   ├── thresholds.md                 ← 为什么选这个阈值
-│   └── tools.md                      ← 缺工具怎么装
-└── examples/
-    ├── sample-output-light.txt       ← 轻量样例
-    └── sample-output-deep.txt        ← 深度样例
-```
+Linux 的深度检查会用到 SMART、温度和 I/O 等工具。报告提示工具缺失时，按发行版查[安装说明](references/tools.md)。SMART 和 DMI 读取取决于设备支持和现有权限。Linux 轻量模式会发送 ICMP 探测，深度模式查询更新时可能访问软件仓库并刷新本地缓存。
 
-## 贡献
+体检将报告输出到终端。对外分享前，先检查主机名、用户名、网络地址、路径和硬件标识等信息。删除文件、终止进程和更新软件由你决定。
 
-见 [CONTRIBUTING.md](CONTRIBUTING.md)。最希望得到的贡献：
+已验证 Linux 实际运行、macOS 模拟磁盘输出和 PowerShell 7 下的 Windows 模拟读数。macOS 和 Windows 的原生设备验证待完成。
 
-- macOS / Windows (WSL) 支持
-- 更多语言（西班牙语、日语、法语……）
-- 更多检查类别（Docker、Kubernetes、GPU 负载）
-- 更智能的阈值（如根据内存大小动态调整 swap 阈值）
-
-## 灵感
-
-起因是 [anthropics/claude-code#1234](https://github.com/anthropics/claude-code/issues/1234)
-有需求但没人做。同时也参考了
-[Microsoft PC Health Check](https://www.microsoft.com/en-us/windows/pc-health-check-app)、
-[HWiNFO](https://www.hwinfo.com/) 和 [Neofetch](https://github.com/dylanaraps/neofetch)。
-
-## 许可证
-
-MIT —— 见 [LICENSE](LICENSE)。
+[贡献指南](CONTRIBUTING.md) · [MIT 许可证](LICENSE)
