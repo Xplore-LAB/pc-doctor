@@ -1,6 +1,6 @@
 # PC Doctor · 电脑体检
 
-[English](README.md) · [快速开始](#快速开始) · [Skill 使用说明](SKILL.md)
+[English](README.md) · [快速开始](#快速开始) · [下载 ZIP](https://github.com/Xplore-LAB/pc-doctor/releases/latest) · [Skills 目录](https://skills.sh/xplore-lab/pc-doctor/pc-doctor)
 
 **电脑卡顿、系统盘快满，或者某项服务异常，不知道先查哪里？**
 
@@ -16,7 +16,13 @@ PC Doctor 可以在 Windows、macOS 和 Linux 上做一次完整体检，也可�
 
 ### 用支持 Skill 的助手
 
-克隆仓库或解压 Skill 包，把 `pc-doctor` 文件夹添加到能在目标电脑上执行命令的助手。可以直接说「视频会议时电脑很卡，帮我看看哪些程序占内存」或「给这台电脑做一次全面体检，把报告发给我」。[Skill 使用说明](SKILL.md)
+如果电脑已有 Node.js，运行下面的命令并选择你使用的助手。也可以从发布页下载 ZIP，解压后在助手的 Skill 设置里添加 `pc-doctor` 文件夹。
+
+~~~bash
+npx skills add Xplore-LAB/pc-doctor --skill pc-doctor
+~~~
+
+用能在目标电脑上执行命令的助手，可以直接说「视频会议时电脑很卡，帮我看看哪些程序占内存」或「给这台电脑做一次全面体检，把报告发给我」。[Skill 使用说明](SKILL.md)
 
 ### 用终端运行
 

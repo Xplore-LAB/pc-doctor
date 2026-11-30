@@ -1,6 +1,6 @@
 # PC Doctor
 
-[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Skill instructions](SKILL.md)
+[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Download ZIP](https://github.com/Xplore-LAB/pc-doctor/releases/latest) · [Skills directory](https://skills.sh/xplore-lab/pc-doctor/pc-doctor)
 
 **Computer running slowly, startup drive nearly full, or a service acting up? Find out what to check first.**
 
@@ -16,7 +16,13 @@ The preview shows a Chinese report with synthetic Windows data. Download the [sa
 
 ### With a Skill-compatible assistant
 
-Clone this repository or extract the Skill ZIP. Add the `pc-doctor` folder to an assistant that can run commands on the computer you want to check. Try asking “My computer gets slow during video calls. Check what’s using the memory” or “Run a full health check and give me the report.” See the [Skill instructions](SKILL.md) for the full workflow.
+If you already have Node.js, run the command below and select your assistant. You can also download the ZIP from the release page, then add the extracted `pc-doctor` folder through your assistant's Skill settings.
+
+~~~bash
+npx skills add Xplore-LAB/pc-doctor --skill pc-doctor
+~~~
+
+Use an assistant that can run commands on the computer you want to check. Try asking “My computer gets slow during video calls. Check what’s using the memory” or “Run a full health check and give me the report.” See the [Skill instructions](SKILL.md) for the full workflow.
 
 ### From a terminal
 
