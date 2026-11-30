@@ -4,6 +4,34 @@ Linux health-check sections use one or more shell tools. This file explains what
 
 Linux 体检脚本每一节会用到一个或多个 shell 工具。本文件解释它们的作用；macOS 与 Windows 原生轻量检查另列于下方。
 
+## Unified report / 统一报告
+
+Run `python3 scripts/pc_doctor.py --html pc-doctor-report.html` on Linux or macOS. Run `py -3 scripts/pc_doctor.py --html pc-doctor-report.html` on Windows. Use `--modules performance storage network hardware system` to choose checks and `--path` to select a volume path. Reports are standalone HTML. Use the Python 3.6+ already available on the target machine. Checks with missing tools are skipped.
+
+| Module / 模块 | Linux | macOS | Windows |
+|---|---|---|---|
+| Performance / 性能 | Load average, `/proc/meminfo`, `ps` | Load average, `memory_pressure -Q`, `ps` | Win32 physical memory, optional CIM CPU and `Get-Process` |
+| Storage / 磁盘空间 | System volume or selected path | System data volume or selected path | System drive or selected path |
+| Network / 网络与服务 | `ip route`, failed systemd units | `netstat -rn`, launchd last exits in the current session | `Get-NetRoute`, stopped services set to auto-start |
+| Hardware / 硬件健康 | `smartctl` health where available, hwmon temperatures | Directory of physical disks and SMART status via `diskutil` | Physical disk health via `Get-PhysicalDisk` |
+| System / 系统状态 | OS and uptime, visible system journal errors | OS and uptime, recent diagnostic report count | OS and uptime via Windows APIs, visible system event log errors when the command is available |
+
+## Native text check / 原生简版
+
+Use one of these commands when the target system lacks Python 3.6 or newer.
+
+| System / 系统 | Command / 命令 |
+|---|---|
+| Linux | `bash scripts/light.sh` |
+| macOS | `bash scripts/light-macos.sh` |
+| Windows | `powershell.exe -NoProfile -File .\scripts\light-windows.ps1` |
+
+The Windows script selects CIM when available and uses WMI on older PowerShell versions. The unified Python entry point reads Windows memory and uptime through [GlobalMemoryStatusEx](https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/nf-sysinfoapi-globalmemorystatusex) and [GetTickCount64](https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/nf-sysinfoapi-gettickcount64).
+
+The following sections document the original native scripts and extra Linux deep checks.
+
+以下部分介绍原生终端脚本，以及 Linux 深度体检的额外检查。
+
 ## System info / 系统信息
 
 | Command | Purpose |

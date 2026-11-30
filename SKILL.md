@@ -2,15 +2,14 @@
 name: pc-doctor
 description: >-
   Check a Linux, macOS, or Windows computer and turn CPU, memory, disk,
-  and process readings into a prioritized report with next steps.
+  and process readings into a clickable HTML report with next steps.
   Use for computer health checks, slowdowns, low disk space,
   Linux server checks, 电脑体检、电脑卡顿、磁盘快满或服务器巡检.
+license: MIT
 metadata:
-  language: en | zh
-  platforms: linux | macos | windows
-  modes:
-    - light
-    - deep
+  language: "en | zh"
+  platforms: "linux | macos | windows"
+  modes: "all | custom | light | deep"
 ---
 
 # PC Doctor / 电脑体检
@@ -21,20 +20,30 @@ Run a computer check, show the readings that matter for the user's symptom, and 
 
 ## Choose and run a check / 选择并运行检查
 
-Start with light mode unless the user requests Linux deep mode. In Claude Code, `/pc-doctor` starts a light check and `/pc-doctor --deep` or `/pc-doctor deep` selects Linux deep mode.
+Run the check on the computer the user names. The unified command detects Windows, macOS or Linux automatically. If the available shell belongs to a different machine, a sandbox or WSL and the user means the host, provide a command for the target machine or offer to interpret its report.
 
-Run the script on the machine the user wants checked. If the shell is remote, sandboxed, or in WSL and the user means their desktop or Windows host, give them the command for that machine and offer to interpret its output. When a user requests a deep check on macOS or Windows, explain what the native light check covers and offer it.
+Check the Python version available on the target computer. Reuse Python 3.6 or newer for HTML. Use `python3` on macOS/Linux, or `py -3` or `python` on Windows. Save the HTML in a writable user or task directory using a fresh filename. A full check selects all five modules and runs each supported check. The report marks missing tools as skipped and failed readings as unavailable.
 
-Run from the Skill directory. Linux scripts also accept `zh` or `en` for report headings.
+~~~bash
+python3 scripts/pc_doctor.py --html pc-doctor-report.html --lang zh
+python3 scripts/pc_doctor.py --modules performance storage --html pc-doctor-focused.html --lang zh
+~~~
 
-| Platform and mode / 平台与模式 | Command / 命令 | Coverage / 检查范围 |
-|---|---|---|
-| Linux light / 轻量 | `bash scripts/light.sh` | CPU load, memory and swap, disk space and inodes, top processes, connectivity, listening port count, and failed systemd units / CPU 负载、内存与交换空间、磁盘与 inode、高占用进程、连通性、监听端口数和失败服务 |
-| Linux deep / 深度 | `bash scripts/deep.sh` | CPU and memory, disk space and I/O, temperatures, SMART, boot and crash records, ports and permissions, package updates, and hardware / CPU 和内存、磁盘容量与 I/O、温度、SMART、启动与崩溃记录、端口与权限、软件更新和硬件清单 |
-| macOS light / 轻量 | `bash scripts/light-macos.sh` | CPU load, memory pressure and swap, local disks, and top CPU processes. The summary grades disk usage. / CPU 负载、内存压力与交换空间、本地磁盘和高 CPU 占用进程。汇总判定磁盘使用率。 |
-| Windows light / 轻量 | `powershell.exe -NoProfile -File .\scripts\light-windows.ps1` | CPU load, memory, fixed disks, and top processes by memory. The summary grades memory and disk usage. / CPU 负载、内存、固定磁盘和高内存占用进程。汇总判定内存与磁盘使用率。 |
+| Module / 模块 | Use when / 适用场景 |
+|---|---|
+| `performance` / 性能体检 | Slowdowns, memory pressure, or high resource use / 电脑卡顿、内存压力或进程占用高 |
+| `storage` / 磁盘空间 | Low disk space / 磁盘快满 |
+| `network` / 网络与服务 | Local routes and service status / 本机路由和服务状态 |
+| `hardware` / 硬件健康 | Physical disk health and available sensor readings / 物理磁盘健康与传感器读数 |
+| `system` / 系统状态 | OS version, uptime, and recent system evidence / 系统版本、开机时长和近期系统记录 |
+
+Run only the selected modules for a focused request. Use `--path` with `storage` for a specific drive or mount. For a cleanup request, run the performance or storage module first and suggest what to review. Ask before carrying out a change.
+
+If Python 3.6+ is unavailable, use the native light check and present a short summary in the conversation. Run `bash scripts/light.sh` on Linux, `bash scripts/light-macos.sh` on macOS, or `powershell.exe -NoProfile -File .\scripts\light-windows.ps1` on Windows. State which checks ran and focus the summary on the user's request. The Linux `scripts/deep.sh` is also available for terminal readings such as I/O and package updates. See [commands and platform coverage](references/commands.md).
 
 ## Deliver the report / 给出体检结果
+
+If the check generates HTML, link it in the conversation. The report opens locally in a browser. The summary highlights findings first. Users can open details from a finding, filter the results, or print the full report.
 
 1. **Scope / 检查范围.** Name the platform and mode. State whether the check ran or you are interpreting output the user supplied.
 2. **Findings / 关键发现.** Lead with the finding most relevant to the symptom, followed by other critical findings and warnings. Give the measured value and the affected resource when shown. Use the script's statuses or present the reading as context if it has no status threshold.
@@ -57,11 +66,12 @@ Use diagnostics to guide the user's decision. Get the user's approval before del
 
 Linux deep mode uses existing non-interactive `sudo` access where available for SMART and DMI readings. Linux light mode sends ICMP probes. Linux deep mode may contact package repositories and refresh local metadata when checking updates.
 
-Scripts print reports to the terminal. Include identifiers such as hostnames, usernames, IP addresses, local paths, and serial numbers only when needed to explain the finding. Share a redacted report only when the user asks to share it.
+The unified modules use local commands and save the HTML to the requested path. Include identifiers such as hostnames, usernames, IP addresses, local paths, and serial numbers only when needed to explain the finding. Share a redacted report only when the user asks to share it.
 
 ## References / 参考
 
 - [Thresholds and interpretation / 阈值和解读](references/thresholds.md)
 - [Commands by platform / 平台命令](references/commands.md)
 - [Missing tools and permissions / 缺失工具和权限](references/tools.md)
-- Synthetic examples / 合成报告样例 · [Light / 轻量](examples/sample-output-light.txt) · [Deep / 深度](examples/sample-output-deep.txt)
+- [Interactive HTML demo / 可交互 HTML 演示](examples/sample-report.html)
+- Synthetic terminal examples / 合成终端样例 · [Light / 轻量](examples/sample-output-light.txt) · [Deep / 深度](examples/sample-output-deep.txt)

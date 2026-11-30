@@ -5,9 +5,21 @@ $criticals = @()
 $unavailable = @()
 $checksEvaluated = 0
 
+# The snapshot also works in older PowerShell environments that expose WMI.
+function Get-LocalHealthInfo {
+    param([string]$ClassName, [string]$Filter)
+    $query = @{}
+    if ($Filter) { $query.Filter = $Filter }
+    if (Get-Command Get-CimInstance -ErrorAction SilentlyContinue) {
+        Get-CimInstance -ClassName $ClassName @query
+    } else {
+        Get-WmiObject -Class $ClassName @query
+    }
+}
+
 Write-Output '=== PC Doctor / Windows ==='
 try {
-    $os = Get-CimInstance -ClassName Win32_OperatingSystem
+    $os = Get-LocalHealthInfo -ClassName Win32_OperatingSystem
     Write-Output ('OS: {0} ({1})' -f $os.Caption, $os.Version)
     if ($null -ne $os.TotalVisibleMemorySize -and $os.TotalVisibleMemorySize -gt 0 -and $null -ne $os.FreePhysicalMemory) {
         $used = 100 * (1 - $os.FreePhysicalMemory / $os.TotalVisibleMemorySize)
@@ -31,7 +43,7 @@ try {
 
 Write-Output '=== CPU ==='
 try {
-    $processors = @(Get-CimInstance -ClassName Win32_Processor)
+    $processors = @(Get-LocalHealthInfo -ClassName Win32_Processor)
     if ($processors.Count -eq 0) {
         Write-Output 'CPU information unavailable.'
         $unavailable += 'CPU information'
@@ -49,7 +61,7 @@ try {
 
 Write-Output '=== Fixed disks ==='
 try {
-    $disks = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType = 3')
+    $disks = @(Get-LocalHealthInfo -ClassName Win32_LogicalDisk -Filter 'DriveType = 3')
     if ($disks.Count -eq 0) {
         Write-Output 'No fixed disks found or disk information unavailable.'
         $unavailable += 'Fixed-disk information'

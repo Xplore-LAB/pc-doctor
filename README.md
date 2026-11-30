@@ -1,48 +1,47 @@
 # PC Doctor
 
-When your computer slows down, storage runs low, or a Linux server needs a checkup, PC Doctor shows you CPU, memory, disk, and process readings. In Claude Code, it turns those readings into a short report with the findings to review first and a next step for each.
+PC Doctor runs the same five types of computer health checks on Windows, macOS, and Linux. Open the HTML report in your browser to see what needs attention, expand each finding, and read the suggested next step.
 
 [简体中文](README.zh-CN.md)
 
 ## Quick start
 
-Clone the repository or extract the Skill package. Place the folder containing SKILL.md in your Claude Code user skills directory as pc-doctor. To clone directly into that directory, run:
+Clone the repository or extract the Skill ZIP. To add it to an assistant, keep the Skill files together in a folder named pc-doctor. To run it directly, use Python 3.6+ and open the resulting HTML file in your browser:
 
 ~~~bash
-git clone https://github.com/xplore-lab/pc-doctor.git ~/.claude/skills/pc-doctor
+python3 scripts/pc_doctor.py --html pc-doctor-report.html --lang en
 ~~~
 
-Enter **/pc-doctor** in Claude Code to start a light check. On Linux, use **/pc-doctor --deep** or **/pc-doctor deep** for disk SMART readings, temperatures, I/O, system logs, and more. You can also ask “My computer feels slow. Can you check CPU and memory?”
+On Windows, use `py -3` in place of `python3`. Use the Python already available on the computer. Start in the project or Skill directory. The command detects the operating system automatically. Run it on the computer you want to check. In WSL2, the report describes WSL2. Run from Windows to check the Windows host.
 
-## Choose a check
+## Choose what to check
 
-Run the command from the project or Skill directory. The native macOS and Windows checks use built-in system tools.
+| Module | What the report shows on Windows, macOS, and Linux |
+|---|---|
+| `performance` | CPU, memory or memory pressure, and the processes using the most memory |
+| `storage` | System volume capacity and free space. Use `--path` to check another volume. |
+| `network` | Local default route and service or background job status |
+| `hardware` | Physical drive health where available. Linux also reads available thermal sensors. |
+| `system` | OS version, uptime, and recent system errors or diagnostic records |
 
-| Platform and mode | What it checks | Command |
-|---|---|---|
-| Linux light | CPU load, memory and swap, disk space and inodes, top processes, connectivity, listening port count, and failed systemd units | `bash scripts/light.sh` |
-| Linux deep | CPU and memory, disk I/O, temperatures, SMART, boot logs, crash records, ports and permissions, available updates, and hardware inventory | `bash scripts/deep.sh` |
-| macOS light | CPU load, memory pressure, swap, local disks, and top processes by CPU use | `bash scripts/light-macos.sh` |
-| Windows light | CPU load, memory, fixed disks, and top processes by memory use | `powershell.exe -NoProfile -File .\scripts\light-windows.ps1` |
+For a focused check, pass `--modules` followed by the modules you want. For example, address slowdowns and low storage together:
 
-Pass `zh` or `en` to select the headings in a Linux report, for example `bash scripts/light.sh en`. Running the Linux scripts in WSL2 checks the WSL environment. Use the PowerShell script to check the Windows host.
+~~~bash
+python3 scripts/pc_doctor.py --modules performance storage --html pc-doctor-focused.html --lang en
+~~~
 
 ## Read the report
 
-Start with the summary and look at the readings behind each finding. Linux lists findings and checks it identified as unavailable. The macOS summary covers local disk usage. The Windows summary covers memory and fixed disks.
+Start with the findings at the top. Select a finding to open the relevant readings and next step. Switch between all modules, findings to review, and incomplete checks. You can also print the full report or save it as a PDF. [Open the interactive demo](examples/sample-report.html). The demo uses synthetic data.
 
-- **Storage is low.** Find the volume or drive named in the report, then review large files and folders on it.
-- **Slowdowns come and go.** Capture a second report during a slowdown and compare the readings.
-- **A drive reports a SMART warning.** Back up important files first, then review the drive health information and vendor guidance.
-
-[Light report example](examples/sample-output-light.txt) · [Deep report example](examples/sample-output-deep.txt) · [Threshold reference](references/thresholds.md). The examples use synthetic data.
+Record a second report after taking action to see whether the readings changed. Use a new filename for each check.
 
 ## Tools and report sharing
 
-Linux deep checks use tools for SMART, temperatures, and disk I/O. If the report lists a missing tool, see the [installation guide](references/tools.md) for your distribution. SMART and DMI readings depend on device support and available permissions. Linux light mode sends ICMP probes. Deep mode may contact package repositories and refresh local metadata when it checks for updates.
+The unified report uses local diagnostics. Linux SMART details depend on device support, permissions, and optional tools. Report details may include app names or drive labels. Review them before sharing.
 
-The scripts print reports to the terminal. Before sharing, review details such as hostnames, usernames, network addresses, paths, and hardware identifiers. You decide whether to remove files, stop processes, or update software.
+PC Doctor skips checks whose tools are missing. If Python 3.6+ is unavailable, use the native text check and ask the AI to summarize it. See [native commands](references/commands.md#native-text-check--原生简版) and [optional tools](references/tools.md).
 
-Compatibility checks cover Linux runs, simulated macOS disk output, and simulated Windows readings in PowerShell 7. Native macOS and Windows checks still need on-device verification.
+Linux runs and simulated macOS/Windows collectors cover the unified report flow. Native macOS and Windows validation is pending.
 
 [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

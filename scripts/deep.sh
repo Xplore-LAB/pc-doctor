@@ -189,12 +189,12 @@ for d in $disks; do
   dev="/dev/$d"
   echo "── $dev ──"
   if has_sudo; then
-    out=$(sudo smartctl -H -A -i "$dev" 2>&1)
+    out=$(sudo -n smartctl -H -A -i "$dev" 2>&1)
   else
     out=$(smartctl -H -A -i "$dev" 2>&1)
   fi
   # Skip devices that smartctl can't probe (USB bridges, etc.)
-  if echo "$out" | grep -qiE 'unknown usb|please specify device type|permission denied|open device.*failed'; then
+  if echo "$out" | grep -qiE 'unknown usb|please specify device type|permission denied|open device.*failed|^sudo:'; then
     dim "  (smartctl cannot access this device — likely needs '-d' flag or permission)"
     note_unavailable "SMART reading for $dev"
     echo
@@ -354,10 +354,14 @@ fi
 echo
 echo "DMI / SMBIOS:"
 if command -v dmidecode >/dev/null 2>&1; then
-  if has_sudo; then
-    sudo dmidecode -t system 2>/dev/null | head -15
+  if has_sudo && dmi_system=$(sudo -n dmidecode -t system 2>/dev/null); then
+    printf '%s\n' "$dmi_system" | head -15
     echo
-    sudo dmidecode -t memory 2>/dev/null | grep -E 'Size|Speed|Manufacturer|Configured' | head -10
+    if dmi_memory=$(sudo -n dmidecode -t memory 2>/dev/null); then
+      printf '%s\n' "$dmi_memory" | grep -E 'Size|Speed|Manufacturer|Configured' | head -10
+    else
+      note_unavailable "DMI/SMBIOS memory inventory (not readable)"
+    fi
   else
     dim "$(t need_root) — try: sudo dmidecode -t system"
     note_unavailable "DMI/SMBIOS inventory (requires sudo)"

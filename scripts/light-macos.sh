@@ -14,7 +14,7 @@ printf 'Logical CPUs: %s\n' "$(sysctl -n hw.logicalcpu 2>/dev/null || printf 'un
 uptime
 printf '\n=== Memory / Swap ===\n'
 printf 'Installed bytes: %s\n' "$(sysctl -n hw.memsize 2>/dev/null || printf 'unavailable')"
-if ! memory_pressure -Q; then
+if ! memory_pressure -Q 2>/dev/null; then
   printf 'Memory pressure unavailable.\n'
 fi
 sysctl vm.swapusage 2>/dev/null || printf 'Swap information unavailable.\n'
