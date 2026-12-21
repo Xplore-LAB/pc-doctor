@@ -500,8 +500,9 @@ def render_report(check, result, sample=False):
     attention = ("critical", "warn")
     incomplete = ("unavailable", "skipped")
     title = t("电脑体检报告", "Computer health report")
-    timestamp = (t("示例时间", "Example time") if sample else
-                 datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z"))
+    generated = None if sample else datetime.now().astimezone()
+    timestamp = t("示例时间", "Example time") if sample else generated.strftime("%Y-%m-%d %H:%M %Z")
+    report_id = "DEMO-0001" if sample else f"PC-{generated:%Y%m%d-%H%M%S}"
     findings = [(key, row) for key, rows in result.items() for row in rows if row.status in attention]
     findings.sort(key=lambda item: attention.index(item[1].status))
     unavailable = sum(row.status == "unavailable" for rows in result.values() for row in rows)
@@ -512,7 +513,7 @@ def render_report(check, result, sample=False):
     def tag(status, label=None):
         return f'<span class="tag {status}">{esc(label or t(*STATUSES[status]))}</span>'
 
-    def reading(row):
+    def reading(row, reference):
         meter = ""
         match = re.fullmatch(r"(\d{1,3}(?:\.\d{1,2})?)%", row.value)
         if match and 0 <= float(match[1]) <= 100:
@@ -520,7 +521,8 @@ def render_report(check, result, sample=False):
             meter = (f'<span class="meter {row.status}" aria-hidden="true" '
                      f'style="--amount:{amount}%"><span></span></span>')
         return (
-            f'<div class="reading"><dt>{esc(row.label)}</dt><dd><div class="value-line">'
+            f'<div class="reading"><dt><span class="reading-index">{reference}</span>'
+            f'<span class="reading-label">{esc(row.label)}</span></dt><dd><div class="value-line">'
             f'<span class="value">{esc(row.value)}</span>{tag(row.status)}</div>{meter}</dd></div>'
         )
 
@@ -540,11 +542,12 @@ def render_report(check, result, sample=False):
         )
 
     priorities = []
-    for key, row in findings[:3]:
+    for index, (key, row) in enumerate(findings[:3], 1):
         name = t(*MODULES[key][0])
         priorities.append(
             f'<li class="finding {row.status}"><a data-jump href="#{key}">'
-            f'<span class="finding-head">{tag(row.status)} {esc(name)}</span>'
+            f'<span class="finding-head">{tag(row.status)} {esc(name)}'
+            f'<span class="finding-index">{esc(t(f"发现 {index:02d}", f"Finding {index:02d}"))}</span></span>'
             f'<span class="finding-label">{esc(row.label)}</span>'
             f'<span class="finding-value">{esc(row.value)}</span>'
             f'<span class="finding-action">{t("查看详情 →", "See details →")}</span></a></li>'
@@ -564,11 +567,11 @@ def render_report(check, result, sample=False):
 
     nav = []
     sections = []
-    for key, rows in result.items():
+    for module_index, (key, rows) in enumerate(result.items(), 1):
         labels, steps = MODULES[key]
         status = report_status(rows)
         name = esc(t(*labels))
-        nav.append(f'<a data-jump href="#{key}">{name}</a>')
+        nav.append(f'<a data-jump href="#{key}"><span class="nav-index">{module_index:02d}</span>{name}</a>')
         opened = " open" if key == first_open else ""
         summary_label = None
         if status == "unavailable" and any(row.status not in incomplete for row in rows):
@@ -577,10 +580,10 @@ def render_report(check, result, sample=False):
             summary_label = t("部分检查已跳过", "Some checks skipped")
         review = "yes" if any(row.status in attention for row in rows) else "no"
         gap = "yes" if any(row.status in incomplete for row in rows) else "no"
-        details = "".join(reading(row) for row in rows)
+        details = "".join(reading(row, f"{module_index}.{row_index}") for row_index, row in enumerate(rows, 1))
         sections.append(
             f'<details class="module" id="{key}" data-review="{review}" data-incomplete="{gap}"{opened}>'
-            f'<summary><span class="summary-main"><strong>{name}</strong>'
+            f'<summary><span class="summary-main"><span class="module-index">{module_index:02d}</span><strong>{name}</strong>'
             f'{tag(status, summary_label)}</span></summary><div class="module-body">'
             f'<dl class="readings">{details}</dl>'
             f'<p class="step"><strong>{t("下一步", "Next step")}</strong> {esc(t(*steps))}</p></div></details>'
@@ -590,6 +593,7 @@ def render_report(check, result, sample=False):
     template = Template(REPORT_TEMPLATE.read_text(encoding="utf-8"))
     return template.substitute(
         lang=t("zh-CN", "en"), title=esc(title), platform=esc(check.platform_name), timestamp=esc(timestamp),
+        report_id=esc(t("报告编号", "Report ID") + " " + report_id),
         sample_banner=sample_banner, overview_label=t("体检总览", "Summary"), stats="".join(stats),
         overview_heading=t("从这里开始", "Start here"), overview_copy=esc(copy),
         findings='<ul class="findings">' + "".join(priorities) + '</ul>' if priorities else "",

@@ -70,7 +70,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
 /* Overview */
 .overview { margin-bottom: 32px; }
 .overview h2, .sections-head h2 { display: flex; align-items: center; gap: 9px; }
-.overview h2::before, .sections-head h2::before { content: ""; width: 4px; height: 17px; border-radius: 4px; background: var(--accent); flex: none; }
+.section-index { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 23px; padding: 0 6px; border-radius: 7px; background: #e4f0eb; color: var(--accent); font: 700 .72rem/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .03em; }
 .overview-copy { color: var(--muted); margin-top: 6px; font-size: .92rem; }
 .findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 15px 0 0; padding: 0; list-style: none; }
 .finding { position: relative; min-width: 0; overflow: hidden; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px 16px; box-shadow: 0 1px 2px rgba(16, 42, 36, .04), 0 10px 26px rgba(16, 42, 36, .045); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
@@ -79,6 +79,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
 .finding:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(16, 42, 36, .05), 0 16px 34px rgba(16, 42, 36, .08); border-color: #c9dcd5; }
 .finding a { display: block; text-decoration: none; color: inherit; }
 .finding-head { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 13px; color: var(--muted); font-size: .82rem; font-weight: 550; }
+.finding-index { margin-left: auto; color: var(--muted); font: 650 .68rem/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .02em; white-space: nowrap; }
 .finding-label { display: block; color: var(--ink-soft); font-weight: 650; font-size: .96rem; }
 .finding-value { display: block; margin-top: 2px; color: var(--ink); font-size: 2.2rem; line-height: 1.15; font-weight: 760; letter-spacing: -.028em; font-variant-numeric: tabular-nums; }
 .finding.warn .finding-value { color: #7d4308; }
@@ -93,7 +94,9 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
 .button:hover { background: #d9e7e2; color: var(--ink); }
 .button[aria-pressed="true"] { color: #fff; background: var(--brand); border-color: var(--brand); box-shadow: 0 3px 8px rgba(12, 51, 45, .22); }
 .module-nav { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0 15px; }
-.module-nav a { display: inline-flex; align-items: center; min-height: 36px; padding: 5px 11px; border-radius: 999px; color: #415c55; text-decoration: none; font-size: .88rem; font-weight: 600; overflow-wrap: anywhere; transition: background .15s ease, color .15s ease; }
+.module-nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 5px 11px; border-radius: 999px; color: #415c55; text-decoration: none; font-size: .88rem; font-weight: 600; overflow-wrap: anywhere; transition: background .15s ease, color .15s ease; }
+.nav-index { flex: none; color: #87a097; font: 650 .68rem/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .03em; }
+.module-nav a:hover .nav-index { color: var(--accent); }
 .module-nav a:hover { background: #e3efea; color: var(--brand); }
 
 /* Modules */
@@ -107,11 +110,14 @@ summary:hover::after { background: #e0ede8; }
 details[open] > summary::after { content: "−"; background: var(--brand); color: #fff; }
 .summary-main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .summary-main strong { font-size: 1.02rem; font-weight: 720; color: var(--ink); }
+.module-index { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 24px; padding: 0 6px; border-radius: 7px; background: #edf3f0; color: var(--accent); font: 720 .72rem/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .03em; }
+.module[open] > summary .module-index { background: var(--brand); color: #fff; }
 .module-body { padding: 0 20px 18px; }
 .readings { margin: 0; border-top: 1px solid var(--line-soft); }
 .reading { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 5px 22px; align-items: start; border-top: 1px solid var(--line-soft); padding: 12px 0; overflow-wrap: anywhere; }
 .reading:first-child { border-top: 0; padding-top: 15px; }
-.reading dt { font-weight: 610; font-size: .93rem; color: #314740; padding-top: 1px; }
+.reading dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-weight: 610; font-size: .93rem; color: #314740; padding-top: 1px; }
+.reading-index { flex: none; color: #8aa39a; font: 650 .7rem/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .02em; }
 .reading dd { margin: 0; min-width: 0; }
 .value-line { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; }
 .value { font-variant-numeric: tabular-nums; font-weight: 660; color: var(--ink); }
@@ -201,17 +207,17 @@ $sample_banner
     <button class="button print" type="button" hidden>$print_label</button>
   </div>
   <h1>$title</h1>
-  <p class="metadata"><span>$platform</span><span>$timestamp</span></p>
+  <p class="metadata"><span>$platform</span><span>$timestamp</span><span class="report-id">$report_id</span></p>
 </header>
 <section class="stats" aria-label="$overview_label">$stats</section>
 <section class="overview" aria-label="$overview_heading">
-  <h2>$overview_heading</h2>
+  <h2><span class="section-index">01</span>$overview_heading</h2>
   <p class="overview-copy">$overview_copy</p>
   $findings
 </section>
 <section class="modules" aria-labelledby="module-heading">
   <div class="sections-head">
-    <h2 id="module-heading">$module_heading</h2>
+    <h2 id="module-heading"><span class="section-index">02</span>$module_heading</h2>
     <div class="filters" role="group" aria-label="$filter_label" hidden>
       <button class="button" type="button" data-filter="all" aria-pressed="true">$all_label</button>
       <button class="button" type="button" data-filter="review" aria-pressed="false">$review_label</button>
