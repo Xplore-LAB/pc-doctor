@@ -1,10 +1,18 @@
 ---
 name: pc-doctor
 description: >-
-  Check a Linux, macOS, or Windows computer and turn CPU, memory, disk,
-  and process readings into a clickable HTML report with next steps.
-  Use for computer health checks, slowdowns, low disk space,
-  Linux server checks, 电脑体检、电脑卡顿、磁盘快满或服务器巡检.
+  Run a read-only computer health check on Windows, macOS, or Linux.
+  Inspect CPU, memory, disk space, disk health, processes, network and
+  services, and recent system errors, then turn the readings into an
+  interactive offline HTML report with findings and next steps.
+  Use for a full PC checkup, a slow or laggy computer, high CPU or memory
+  use, low disk space, a full or red C: drive, disk-health checks, network
+  or service problems, startup or system errors, Linux server inspection,
+  or deciding what to review before cleanup.
+  适用于电脑体检、电脑卡顿、电脑很卡、内存占用高、C 盘满了或爆满、
+  C 盘清理前的检查、磁盘清理或释放空间前的排查、磁盘健康检查、
+  近期系统报错、服务器巡检。
+  Checks only: do not delete files or change settings without the user's approval.
 license: MIT
 metadata:
   language: "en | zh"
@@ -17,6 +25,14 @@ metadata:
 Run a computer check, show the readings that matter for the user's symptom, and suggest what to inspect next.
 
 检查电脑状态，按用户遇到的问题提取关键读数，并给出下一步排查建议。
+
+Common requests / 常见需求:
+
+- "Why is my computer slow?" / 「电脑很卡，帮我看看内存和 CPU 被谁占了」
+- "My C: drive is almost full." / 「C 盘快满了，先帮我查查哪里占空间」
+- "Run a full health check." / 「给电脑做一次全面体检」
+- "Is my disk healthy? Any recent system errors?" / 「检查磁盘健康和近期系统报错」
+- "Check this Linux server." / 「给这台 Linux 服务器做次巡检」
 
 ## Choose and run a check / 选择并运行检查
 

@@ -6,7 +6,7 @@ Thanks for helping make computer diagnostics easier for everyone.
 ## Quick start / 快速上手
 
 ```bash
-git clone https://github.com/YOUR_USER/pc-doctor.git
+git clone https://github.com/Xplore-LAB/pc-doctor.git
 cd pc-doctor
 bash scripts/light.sh       # ~30s
 bash scripts/deep.sh        # ~3-5min
